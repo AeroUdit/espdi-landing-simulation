@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080d15">
+  <title>ESPDI Landing Simulation — ESPDI-T and ESPDI-A</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", Arial, sans-serif;
+      background: #080d15;
+      color: #e8eef7;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      min-width: 320px;
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #080d15;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+    }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    /* Plotly is the full-viewport background. Controls are overlays. */
+    #plot {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: #080d15;
+      z-index: 0;
+    }
+
+    #plot .js-plotly-plot,
+    #plot .plot-container,
+    #plot .svg-container {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .glass {
+      background: rgba(9, 16, 27, 0.88);
+      border: 1px solid rgba(126, 153, 188, 0.32);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.32);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
+
+    .controls {
+      position: absolute;
+      z-index: 5;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      width: max-content;
+      max-width: calc(100vw - 360px);
+      padding: 9px 11px;
+      border-radius: 12px;
+    }
+
+    .field {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: #c8d4e4;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    input, button { font: inherit; }
+
+    input[type="number"] {
+      width: 112px;
+      min-width: 0;
+      padding: 7px 8px;
+      color: #eff6ff;
+      background: #07111e;
+      border: 1px solid #344861;
+      border-radius: 7px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    button {
+      min-height: 32px;
+      padding: 7px 11px;
+      color: #eff6ff;
+      background: #1b2b40;
+      border: 1px solid #3a526f;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 650;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    button:hover { background: #263e5b; }
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid #79b8ff;
+      outline-offset: 2px;
+    }
+    button:disabled { opacity: 0.55; cursor: progress; }
+
+    .telemetry {
+      position: absolute;
+      z-index: 4;
+      left: max(14px, env(safe-area-inset-left));
+      top: 50%;
+      transform: translateY(-50%);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 9px;
+      width: 294px;
+      max-height: calc(100dvh - 118px);
+      overflow-y: auto;
+      padding: 2px;
+      border-radius: 13px;
+      scrollbar-width: thin;
+      scrollbar-color: #435873 transparent;
+    }
+
+    .panel {
+      min-width: 0;
+      padding: 10px 11px;
+      border-radius: 11px;
+    }
+
+    .panel h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
+      color: #edf4ff;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.015em;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      flex: 0 0 8px;
+      border-radius: 50%;
+    }
+    .dot-t { background: #53a7ff; box-shadow: 0 0 9px rgba(83,167,255,.6); }
+    .dot-a { background: #ff9f45; box-shadow: 0 0 9px rgba(255,159,69,.6); }
+
+    .data {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 9px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+    .data .key { color: #91a5bd; }
+    .data .value {
+      color: #e6edf7;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+    .data .status { font-weight: 750; letter-spacing: .035em; }
+
+    .playback {
+      position: absolute;
+      z-index: 5;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: min(480px, calc(100vw - 360px));
+      min-width: 300px;
+      padding: 8px 10px;
+      border-radius: 10px;
+    }
+
+    input[type="range"] {
+      flex: 1 1 auto;
+      width: 80px;
+      min-width: 50px;
+      padding: 0;
+      accent-color: #78b7ff;
+      cursor: pointer;
+    }
+
+    #timeLabel {
+      min-width: 78px;
+      color: #d6e4f6;
+      text-align: right;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    #message {
+      position: absolute;
+      z-index: 8;
+      right: 14px;
+      bottom: 65px;
+      display: none;
+      max-width: min(520px, calc(100vw - 340px));
+      padding: 10px 12px;
+      color: #ffd0d0;
+      background: rgba(54, 15, 23, .96);
+      border: 1px solid #8b4651;
+      border-radius: 9px;
+      font-size: 12px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+
+    /* Compact desktop/laptop layout: still no page-level scrolling. */
+    @media (min-width: 761px) and (max-height: 760px) {
+      .controls { top: 8px; padding: 7px 8px; gap: 6px; }
+      .telemetry {
+        width: 272px;
+        max-height: calc(100dvh - 92px);
+        gap: 6px;
+      }
+      .panel { padding: 7px 9px; }
+      .panel h2 { margin-bottom: 5px; font-size: 12px; }
+      .data { gap: 3px 7px; font-size: 9.5px; line-height: 1.12; }
+      .playback { bottom: 8px; padding: 7px 9px; }
+    }
+
+    @media (max-width: 760px) {
+      .controls {
+        top: max(8px, env(safe-area-inset-top));
+        left: 8px;
+        right: 8px;
+        justify-content: flex-start;
+        width: auto;
+        max-width: none;
+        gap: 6px;
+        padding: 7px;
+      }
+      .field { gap: 5px; font-size: 10px; }
+      input[type="number"] { width: 84px; padding: 6px; font-size: 11px; }
+      button { min-height: 30px; padding: 6px 8px; font-size: 11px; }
+      .telemetry {
+        top: auto;
+        bottom: 58px;
+        left: 8px;
+        transform: none;
+        width: min(252px, calc(100vw - 16px));
+        max-height: 42dvh;
+        gap: 6px;
+      }
+      .panel { padding: 8px 9px; }
+      .panel h2 { margin-bottom: 5px; font-size: 11px; }
+      .data { gap: 3px 7px; font-size: 9px; }
+      .playback {
+        left: 8px;
+        right: 8px;
+        bottom: max(7px, env(safe-area-inset-bottom));
+        width: auto;
+        min-width: 0;
+        padding: 6px 8px;
+      }
+      #message { left: 8px; right: 8px; bottom: 55px; max-width: none; }
+    }
+
+    @media (max-width: 430px) {
+      .controls { gap: 5px; }
+      .field { font-size: 9px; }
+      input[type="number"] { width: 76px; }
+      .telemetry { width: 218px; max-height: 38dvh; }
+      .data { font-size: 8.5px; }
+      #timeLabel { min-width: 67px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <main id="app" aria-label="ESPDI 3D landing simulation">
+    <div id="plot" role="img" aria-label="Animated 3D trajectories for ESPDI-T and ESPDI-A"></div>
+
+    <section class="controls glass" aria-label="Simulation settings">
+      <label class="field">ESPDI-T seed
+        <input id="seedT" type="number" value="20260818" step="1" inputmode="numeric">
+      </label>
+      <label class="field">ESPDI-A seed
+        <input id="seedA" type="number" value="20260819" step="1" inputmode="numeric">
+      </label>
+      <button id="runButton" type="button">Generate / Reset</button>
+      <label class="field">Speed
+        <input id="speed" type="number" value="1" min="0.1" max="8" step="0.1" aria-label="Playback speed">
+      </label>
+    </section>
+
+    <aside class="telemetry" aria-label="Live simulation telemetry">
+      <section class="panel glass">
+        <h2><span class="dot dot-t"></span>ESPDI-T</h2>
+        <div class="data" id="teleT" aria-live="off"></div>
+      </section>
+      <section class="panel glass">
+        <h2><span class="dot dot-a"></span>ESPDI-A</h2>
+        <div class="data" id="teleA" aria-live="off"></div>
+      </section>
+    </aside>
+
+    <section class="playback glass" aria-label="Playback controls">
+      <button id="playButton" type="button">Play</button>
+      <button id="pauseButton" type="button">Pause</button>
+      <input id="scrubber" type="range" min="0" max="1000" value="0" aria-label="Simulation time">
+      <span id="timeLabel">0.000 s</span>
+    </section>
+
+    <div id="message" role="alert"></div>
+  </main>
+
+  <script>
+    'use strict';
+
+    // Physical constants and vehicle model (same values as the supplied Python code).
+    const G = 9.81;
+    const G0 = 9.80665;
+    const M0 = 12000.0;
+    const M_DRY = 4500.0;
+    const T_MAX = 180000.0;
+    const ISP = 320.0;
+    const MDOT_MAX = T_MAX / (ISP * G0);
+    const TARGET = [0, 0, 0];
+
+    const add = (a, b) => a.map((x, i) => x + b[i]);
+    const sub = (a, b) => a.map((x, i) => x - b[i]);
+    const scale = (a, k) => a.map(x => x * k);
+    const norm = a => Math.hypot(...a);
+    const gravity = () => [0, 0, -G];
+    const byId = id => document.getElementById(id);
+
+    let trajectoryT = null;
+    let trajectoryA = null;
+    let animationTimer = null;
+    let currentTime = 0;
+    let isPlaying = false;
+    let resizeObserver = null;
+
+    function showError(error) {
+      const box = byId('message');
+      box.textContent = error instanceof Error ? error.message : String(error);
+      box.style.display = 'block';
+    }
+
+    function hideError() {
+      byId('message').style.display = 'none';
+      byId('message').textContent = '';
+    }
+
+    function rngFromSeed(seed) {
+      let state = Number(seed) >>> 0;
+      return function random() {
+        state += 0x6D2B79F5;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function validateSeed(id) {
+      const input = byId(id);
+      const value = input.value.trim();
+      if (value === '' || !Number.isFinite(Number(value))) {
+        throw new Error(`Enter a valid integer for ${id === 'seedT' ? 'ESPDI-T' : 'ESPDI-A'} seed.`);
+      }
+      const integer = Math.trunc(Number(value));
+      input.value = String(integer);
+      return integer >>> 0;
+    }
+
+    function massAfterBurn(time, initialMass) {
+      return initialMass - MDOT_MAX * time;
+    }
+
+    function maxPropellantTime(initialMass) {
+      return Math.max(0, (initialMass - M_DRY) / MDOT_MAX);
+    }
+
+    function availableDeltaV(burnTime, initialMass) {
+      const finalMass = massAfterBurn(burnTime, initialMass);
+      if (finalMass <= 0) return NaN;
+      return ISP * G0 * Math.log(initialMass / finalMass);
+    }
+
+    function requiredDeltaV(burnTime, velocity) {
+      return sub(scale(velocity, -1), scale(gravity(), burnTime));
+    }
+
+    function bisectRoot(fn, lower, upper, tolerance = 1e-9) {
+      let fLower = fn(lower);
+      let fUpper = fn(upper);
+      if (!Number.isFinite(fLower) || !Number.isFinite(fUpper) || fLower * fUpper > 0) return null;
+      for (let i = 0; i < 120; i++) {
+        const mid = 0.5 * (lower + upper);
+        const fMid = fn(mid);
+        if (!Number.isFinite(fMid)) return null;
+        if (Math.abs(fMid) < 1e-10 || Math.abs(upper - lower) < tolerance) return mid;
+        if (fLower * fMid <= 0) {
+          upper = mid;
+          fUpper = fMid;
+        } else {
+          lower = mid;
+          fLower = fMid;
+        }
+      }
+      return 0.5 * (lower + upper);
+    }
+
+    // ESPDI-T analytical burn-time solution.
+    function solveEspdiTBurnTime(velocity, initialMass) {
+      const maximumTime = maxPropellantTime(initialMass);
+      if (maximumTime <= 1e-8) return null;
+      const residual = time => availableDeltaV(time, initialMass) - norm(requiredDeltaV(time, velocity));
+      const start = 1e-6;
+      const end = maximumTime * (1 - 1e-10);
+      let previousTime = start;
+      let previousValue = residual(previousTime);
+      const samples = 1800;
+      for (let i = 1; i < samples; i++) {
+        const time = start + (end - start) * i / (samples - 1);
+        const value = residual(time);
+        if (Number.isFinite(previousValue) && Number.isFinite(value) && previousValue * value <= 0) {
+          return bisectRoot(residual, previousTime, time, 1e-10);
+        }
+        previousTime = time;
+        previousValue = value;
+      }
+      return null;
+    }
+
+    function espdiTSolution(initialCase) {
+      const burnTime = solveEspdiTBurnTime(initialCase.v, initialCase.m);
+      if (burnTime === null) return null;
+      const finalMass = massAfterBurn(burnTime, initialCase.m);
+      const deltaV = requiredDeltaV(burnTime, initialCase.v);
+      const deltaVMagnitude = norm(deltaV);
+      if (deltaVMagnitude < 1e-12) return null;
+      const direction = scale(deltaV, 1 / deltaVMagnitude);
+      const mdot = MDOT_MAX;
+      const positionIntegral = ISP * G0 * (
+        (burnTime - initialCase.m / mdot) * Math.log(initialCase.m / finalMass) + burnTime
+      );
+      const ignitionPosition = sub(
+        sub(
+          sub(TARGET, scale(initialCase.v, burnTime)),
+          scale(direction, positionIntegral)
+        ),
+        scale(gravity(), 0.5 * burnTime * burnTime)
+      );
+      return { burnTime, finalMass, direction, ignitionPosition };
+    }
+
+    function makePairT(random) {
+      for (let attempt = 0; attempt < 2000; attempt++) {
+        const velocity = [
+          random() * 110 - 55,
+          random() * 110 - 55,
+          random() * 65 - 115
+        ];
+        const solution = espdiTSolution({ r: [0, 0, 0], v: velocity, m: M0 });
+        if (!solution) continue;
+        const { burnTime, ignitionPosition } = solution;
+        if (burnTime < 4 || burnTime > 40) continue;
+        if (ignitionPosition[2] < 300 || ignitionPosition[2] > 1800) continue;
+        if (Math.hypot(ignitionPosition[0], ignitionPosition[1]) > 1500) continue;
+        return { r: ignitionPosition, v: velocity, m: M0, label: 'T' };
+      }
+      throw new Error('Could not create a valid ESPDI-T initial state for this seed. Try another seed.');
+    }
+
+    // Numerical propagation of the constant-vector ESPDI-T burn.
+    function propagateEspdiT(initialCase) {
+      const solution = espdiTSolution(initialCase);
+      if (!solution) return null;
+      if (norm(sub(initialCase.r, solution.ignitionPosition)) > 1e-5) {
+        throw new Error('ESPDI-T ignition-state consistency check failed.');
+      }
+
+      const burnTime = solution.burnTime;
+      const steps = Math.max(250, Math.ceil(burnTime / 0.025));
+      const dt = burnTime / steps;
+      const times = [];
+      const positions = [];
+      const velocities = [];
+      const masses = [];
+      const thrusts = [];
+      const directions = [];
+
+      function derivative(state) {
+        const mass = Math.max(state[6], M_DRY);
+        const acceleration = add(scale(solution.direction, T_MAX / mass), gravity());
+        return [...state.slice(3, 6), ...acceleration, -MDOT_MAX];
+      }
+
+      let state = [...initialCase.r, ...initialCase.v, initialCase.m];
+      for (let i = 0; i <= steps; i++) {
+        times.push(i * dt);
+        positions.push(state.slice(0, 3));
+        velocities.push(state.slice(3, 6));
+        masses.push(state[6]);
+        thrusts.push(T_MAX);
+        directions.push(solution.direction.slice());
+        if (i === steps) break;
+
+        const k1 = derivative(state);
+        const k2 = derivative(state.map((x, j) => x + 0.5 * dt * k1[j]));
+        const k3 = derivative(state.map((x, j) => x + 0.5 * dt * k2[j]));
+        const k4 = derivative(state.map((x, j) => x + dt * k3[j]));
+        state = state.map((x, j) => x + dt * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]) / 6);
+      }
+
+      return buildTrajectory('ESPDI-T', times, positions, velocities, masses, thrusts, directions, initialCase.r, true);
+    }
+
+    // ESPDI-A polynomial acceleration profile.
+    function quadraticCoefficients(finalTime, initialPosition, initialVelocity, finalAcceleration) {
+      const dr = sub(scale(initialPosition, -1), scale(initialVelocity, finalTime));
+      const dv = scale(initialVelocity, -1);
+      const c0 = add(add(scale(dr, 12 / (finalTime * finalTime)), scale(dv, -6 / finalTime)), finalAcceleration);
+      const c1 = add(add(scale(dr, -48 / (finalTime * finalTime)), scale(dv, 30 / finalTime)), scale(finalAcceleration, -6));
+      const c2 = add(add(scale(dr, 36 / (finalTime * finalTime)), scale(dv, -24 / finalTime)), scale(finalAcceleration, 6));
+      return [c0, c1, c2];
+    }
+
+    function espdiAProfile(initialCase, finalTime, sampleCount = 500) {
+      const times = Array.from({ length: sampleCount }, (_, i) => finalTime * i / (sampleCount - 1));
+      const tau = times.map(t => t / finalTime);
+      let guessedFinalMass = Math.max(initialCase.m * 0.95, M_DRY + 1e-6);
+      let c0, c1, c2, thrustAcceleration, accelerationMagnitude, masses, thrusts, directions;
+
+      for (let iteration = 0; iteration < 100; iteration++) {
+        const terminalAcceleration = T_MAX / guessedFinalMass;
+        const finalAcceleration = add(gravity(), [0, 0, terminalAcceleration]);
+        [c0, c1, c2] = quadraticCoefficients(finalTime, initialCase.r, initialCase.v, finalAcceleration);
+
+        const netAccelerations = times.map((time, i) =>
+          add(add(c0, scale(c1, tau[i])), scale(c2, tau[i] * tau[i]))
+        );
+        thrustAcceleration = netAccelerations.map(a => sub(a, gravity()));
+        accelerationMagnitude = thrustAcceleration.map(norm);
+        const lambda = accelerationMagnitude.map(a => a / (ISP * G0));
+        const integrated = [0];
+        for (let i = 1; i < sampleCount; i++) {
+          integrated.push(integrated[i - 1] + 0.5 * (lambda[i] + lambda[i - 1]) * (times[i] - times[i - 1]));
+        }
+        masses = integrated.map(value => initialCase.m * Math.exp(-value));
+        const newFinalMass = masses[masses.length - 1];
+        if (Math.abs(newFinalMass - guessedFinalMass) < 1e-9) break;
+        guessedFinalMass = 0.5 * guessedFinalMass + 0.5 * newFinalMass;
+      }
+
+      thrusts = masses.map((mass, i) => mass * accelerationMagnitude[i]);
+      directions = thrustAcceleration.map((a, i) => scale(a, 1 / Math.max(accelerationMagnitude[i], 1e-12)));
+
+      const positions = times.map(time => {
+        const t2 = time * time;
+        return add(
+          add(add(initialCase.r, scale(initialCase.v, time)), scale(c0, 0.5 * t2)),
+          add(scale(c1, time ** 3 / (6 * finalTime)), scale(c2, time ** 4 / (12 * finalTime * finalTime)))
+        );
+      });
+      const velocities = times.map(time =>
+        add(
+          add(initialCase.v, scale(c0, time)),
+          add(scale(c1, time * time / (2 * finalTime)), scale(c2, time ** 3 / (3 * finalTime * finalTime)))
+        )
+      );
+
+      return { t: times, r: positions, v: velocities, mass: masses, thrust: thrusts, u: directions };
+    }
+
+    function espdiAMargin(initialCase, finalTime) {
+      const profile = espdiAProfile(initialCase, finalTime, 500);
+      const maximumThrust = Math.max(...profile.thrust);
+      const minimumMass = Math.min(...profile.mass);
+      return Math.max(maximumThrust - T_MAX, 100 * (M_DRY - minimumMass));
+    }
+
+    function solveEspdiA(initialCase) {
+      const gridCount = 240;
+      const timeGrid = Array.from({ length: gridCount }, (_, i) => 2 + 78 * i / (gridCount - 1));
+      const margins = timeGrid.map(time => espdiAMargin(initialCase, time));
+      let bracket = null;
+      for (let i = 0; i < timeGrid.length - 1; i++) {
+        if (margins[i] > 0 && margins[i + 1] <= 0) {
+          bracket = [timeGrid[i], timeGrid[i + 1]];
+          break;
+        }
+      }
+      if (!bracket) return null;
+
+      const finalTime = bisectRoot(time => espdiAMargin(initialCase, time), bracket[0], bracket[1], 1e-7);
+      if (finalTime === null) return null;
+      const profile = espdiAProfile(initialCase, finalTime, 1400);
+      const success = norm(profile.r[profile.r.length - 1]) < 0.1
+        && norm(profile.v[profile.v.length - 1]) < 0.01
+        && Math.max(...profile.thrust) <= T_MAX * 1.0001
+        && Math.min(...profile.mass) >= M_DRY;
+      return buildTrajectory('ESPDI-A', profile.t, profile.r, profile.v, profile.mass,
+        profile.thrust, profile.u, initialCase.r, success);
+    }
+
+    function makePairA(random) {
+      for (let attempt = 0; attempt < 2000; attempt++) {
+        const initialCase = {
+          r: [random() * 1000 - 500, random() * 1000 - 500, 700 + random() * 1100],
+          v: [random() * 90 - 45, random() * 90 - 45, random() * 45 - 100],
+          m: M0,
+          label: 'A'
+        };
+        const feasibleTrajectory = solveEspdiA(initialCase);
+        if (feasibleTrajectory) return { initialCase, trajectory: feasibleTrajectory };
+      }
+      throw new Error('Could not create a feasible ESPDI-A initial state for this seed. Try another seed.');
+    }
+
+    function buildTrajectory(name, times, positions, velocities, masses, thrusts, directions, ignition, success) {
+      return {
+        name,
+        t: times,
+        r: positions,
+        v: velocities,
+        mass: masses,
+        thrust: thrusts,
+        u: directions,
+        angle: directions.map(u => Math.atan2(u[2], Math.hypot(u[0], u[1])) * 180 / Math.PI),
+        finalR: positions[positions.length - 1],
+        finalV: velocities[velocities.length - 1],
+        fuel: masses[0] - masses[masses.length - 1],
+        ignition: ignition.slice(),
+        success
+      };
+    }
+
+    function sampleIndex(times, time) {
+      let low = 0;
+      let high = times.length;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (times[mid] <= time) low = mid + 1;
+        else high = mid;
+      }
+      return Math.max(0, Math.min(times.length - 1, low - 1));
+    }
+
+    function interpolateVector(times, values, time) {
+      const i = sampleIndex(times, time);
+      const j = Math.min(i + 1, times.length - 1);
+      if (i === j || times[j] === times[i]) return values[i].slice();
+      const fraction = Math.max(0, Math.min(1, (time - times[i]) / (times[j] - times[i])));
+      return values[i].map((value, k) => value + fraction * (values[j][k] - value));
+    }
+
+    function interpolateScalar(times, values, time) {
+      const i = sampleIndex(times, time);
+      const j = Math.min(i + 1, times.length - 1);
+      if (i === j || times[j] === times[i]) return values[i];
+      const fraction = Math.max(0, Math.min(1, (time - times[i]) / (times[j] - times[i])));
+      return values[i] + fraction * (values[j] - values[i]);
+    }
+
+    function traceDefinitions() {
+      return [
+        { type: 'scatter3d', mode: 'lines', x: [], y: [], z: [], name: 'ESPDI-T path', line: { color: '#53a7ff', width: 4 }, hoverinfo: 'skip' },
+        { type: 'scatter3d', mode: 'markers', x: [], y: [], z: [], name: 'ESPDI-T mass', marker: { color: '#53a7ff', size: 6 }, hovertemplate: 'ESPDI-T<br>x=%{x:.2f} m<br>y=%{y:.2f} m<br>z=%{z:.2f} m<extra></extra>' },
+        { type: 'scatter3d', mode: 'lines', x: [], y: [], z: [], name: 'ESPDI-A path', line: { color: '#ff9f45', width: 4 }, hoverinfo: 'skip' },
+        { type: 'scatter3d', mode: 'markers', x: [], y: [], z: [], name: 'ESPDI-A mass', marker: { color: '#ff9f45', size: 6 }, hovertemplate: 'ESPDI-A<br>x=%{x:.2f} m<br>y=%{y:.2f} m<br>z=%{z:.2f} m<extra></extra>' },
+        { type: 'scatter3d', mode: 'markers', x: [0], y: [0], z: [0], name: 'Landing point', marker: { color: '#ff4545', size: 7, symbol: 'x' }, hovertemplate: 'Landing target (0, 0, 0)<extra></extra>' }
+      ];
+    }
+
+    function plotLayout() {
+      return {
+        autosize: true,
+        paper_bgcolor: '#080d15',
+        plot_bgcolor: '#080d15',
+        font: { color: '#dce8f7', size: 11 },
+        margin: { l: 0, r: 0, t: 0, b: 0 },
+        showlegend: true,
+        legend: {
+          orientation: 'h', x: 0.99, y: 0.99, xanchor: 'right', yanchor: 'top',
+          bgcolor: 'rgba(8,13,21,0.64)', bordercolor: 'rgba(120,145,175,0.25)', borderwidth: 1,
+          font: { size: 10 }
+        },
+        scene: {
+          domain: { x: [0, 1], y: [0, 1] },
+          bgcolor: '#080d15',
+          aspectmode: 'data',
+          xaxis: { title: { text: 'X (m)', font: { size: 10 } }, gridcolor: '#26364d', zerolinecolor: '#42536b', tickfont: { size: 9 }, showbackground: true, backgroundcolor: '#0b1320' },
+          yaxis: { title: { text: 'Y (m)', font: { size: 10 } }, gridcolor: '#26364d', zerolinecolor: '#42536b', tickfont: { size: 9 }, showbackground: true, backgroundcolor: '#0b1320' },
+          zaxis: { title: { text: 'Z (m)', font: { size: 10 } }, gridcolor: '#26364d', zerolinecolor: '#42536b', tickfont: { size: 9 }, showbackground: true, backgroundcolor: '#0b1320' },
+          camera: { eye: { x: 1.65, y: 1.65, z: 1.28 }, center: { x: -0.22, y: 0, z: 0 }, up: { x: 0, y: 0, z: 1 } }
+        },
+        uirevision: 'espdi-camera'
+      };
+    }
+
+    function resizePlot() {
+      const plot = byId('plot');
+      if (window.Plotly && plot && plot._fullLayout) Plotly.Plots.resize(plot);
+    }
+
+    async function initializePlot() {
+      if (!window.Plotly) {
+        throw new Error('The 3D plotting library could not load. Check your internet connection and reload the page.');
+      }
+      await Plotly.newPlot('plot', traceDefinitions(), plotLayout(), {
+        responsive: true,
+        displaylogo: false,
+        displayModeBar: false,
+        scrollZoom: true
+      });
+      resizeObserver = new ResizeObserver(() => resizePlot());
+      resizeObserver.observe(byId('app'));
+      window.addEventListener('resize', resizePlot, { passive: true });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', resizePlot, { passive: true });
+      requestAnimationFrame(resizePlot);
+    }
+
+    function formatNumber(value, decimals = 3) {
+      return Number.isFinite(value) ? value.toFixed(decimals) : '—';
+    }
+
+    function telemetryMarkup(trajectory, localTime) {
+      const time = Math.min(localTime, trajectory.t[trajectory.t.length - 1]);
+      const position = interpolateVector(trajectory.t, trajectory.r, time);
+      const velocity = interpolateVector(trajectory.t, trajectory.v, time);
+      const mass = interpolateScalar(trajectory.t, trajectory.mass, time);
+      const thrust = interpolateScalar(trajectory.t, trajectory.thrust, time);
+      const angle = interpolateScalar(trajectory.t, trajectory.angle, time);
+      const speed = norm(velocity);
+      const positionError = norm(position);
+      let status = 'IN FLIGHT';
+      if (time >= trajectory.t[trajectory.t.length - 1] - 1e-7) {
+        status = positionError < 0.1 && speed < 0.05 ? 'LANDED' : 'TERMINAL';
+      }
+
+      const rows = [
+        ['Time', `${formatNumber(time)} s`],
+        ['Position X', `${formatNumber(position[0])} m`],
+        ['Position Y', `${formatNumber(position[1])} m`],
+        ['Position Z', `${formatNumber(position[2])} m`],
+        ['Velocity X', `${formatNumber(velocity[0])} m/s`],
+        ['Velocity Y', `${formatNumber(velocity[1])} m/s`],
+        ['Velocity Z', `${formatNumber(velocity[2])} m/s`],
+        ['Speed', `${formatNumber(speed, 5)} m/s`],
+        ['Thrust', `${formatNumber(thrust, 1)} N`],
+        ['Thrust angle', `${formatNumber(angle, 2)} deg`],
+        ['Mass', `${formatNumber(mass, 2)} kg`],
+        ['Fuel used', `${formatNumber(trajectory.mass[0] - mass, 2)} kg`],
+        ['Burn time', `${formatNumber(trajectory.t[trajectory.t.length - 1])} s`],
+        ['Position error', `${formatNumber(positionError, 5)} m`],
+        ['Status', status]
+      ];
+      return rows.map(([key, value]) =>
+        `<div class="key">${key}</div><div class="value${key === 'Status' ? ' status' : ''}">${value}</div>`
+      ).join('');
+    }
+
+    function updateFrame(globalTime) {
+      if (!trajectoryT || !trajectoryA) return;
+      currentTime = globalTime;
+
+      const timeT = Math.min(globalTime, trajectoryT.t[trajectoryT.t.length - 1]);
+      const timeA = Math.min(globalTime, trajectoryA.t[trajectoryA.t.length - 1]);
+      const indexT = sampleIndex(trajectoryT.t, timeT);
+      const indexA = sampleIndex(trajectoryA.t, timeA);
+      const positionT = interpolateVector(trajectoryT.t, trajectoryT.r, timeT);
+      const positionA = interpolateVector(trajectoryA.t, trajectoryA.r, timeA);
+      const historyT = trajectoryT.r.slice(0, indexT + 1);
+      const historyA = trajectoryA.r.slice(0, indexA + 1);
+
+      Plotly.restyle('plot', {
+        x: [historyT.map(p => p[0]), [positionT[0]], historyA.map(p => p[0]), [positionA[0]]],
+        y: [historyT.map(p => p[1]), [positionT[1]], historyA.map(p => p[1]), [positionA[1]]],
+        z: [historyT.map(p => p[2]), [positionT[2]], historyA.map(p => p[2]), [positionA[2]]]
+      }, [0, 1, 2, 3]);
+
+      byId('teleT').innerHTML = telemetryMarkup(trajectoryT, timeT);
+      byId('teleA').innerHTML = telemetryMarkup(trajectoryA, timeA);
+      const totalTime = Math.max(trajectoryT.t[trajectoryT.t.length - 1], trajectoryA.t[trajectoryA.t.length - 1]);
+      byId('scrubber').value = String(Math.round(globalTime / totalTime * 1000));
+      byId('timeLabel').textContent = `${formatNumber(globalTime)} s`;
+    }
+
+    function pauseSimulation() {
+      isPlaying = false;
+      if (animationTimer !== null) {
+        clearInterval(animationTimer);
+        animationTimer = null;
+      }
+      byId('playButton').textContent = 'Play';
+    }
+
+    function togglePlayback() {
+      if (!trajectoryT || !trajectoryA) return;
+      if (isPlaying) {
+        pauseSimulation();
+        return;
+      }
+      const endTime = Math.max(trajectoryT.t.at(-1), trajectoryA.t.at(-1));
+      if (currentTime >= endTime) updateFrame(0);
+      isPlaying = true;
+      byId('playButton').textContent = 'Pause';
+      animationTimer = setInterval(() => {
+        const requestedSpeed = Number(byId('speed').value);
+        const speed = Number.isFinite(requestedSpeed) ? Math.max(0.1, Math.min(8, requestedSpeed)) : 1;
+        byId('speed').value = String(speed);
+        currentTime += 0.04 * speed;
+        if (currentTime >= endTime) {
+          currentTime = endTime;
+          updateFrame(currentTime);
+          pauseSimulation();
+          return;
+        }
+        updateFrame(currentTime);
+      }, 40);
+    }
+
+    async function generateSimulation() {
+      pauseSimulation();
+      hideError();
+      const button = byId('runButton');
+      button.disabled = true;
+      button.textContent = 'Generating…';
+
+      // Allow the disabled state to paint before the CPU-bound numerical solve begins.
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      try {
+        const seedT = validateSeed('seedT');
+        const seedA = validateSeed('seedA');
+
+        const initialT = makePairT(rngFromSeed(seedT));
+        const nextT = propagateEspdiT(initialT);
+        const pairA = makePairA(rngFromSeed(seedA));
+        const initialA = pairA.initialCase;
+        const nextA = pairA.trajectory;
+        if (!nextT || !nextA) throw new Error('A trajectory could not be calculated. Try different seed values.');
+
+        trajectoryT = nextT;
+        trajectoryA = nextA;
+        currentTime = 0;
+        await Plotly.react('plot', traceDefinitions(), plotLayout(), {
+          responsive: true,
+          displaylogo: false,
+          displayModeBar: false,
+          scrollZoom: true
+        });
+        resizePlot();
+        updateFrame(0);
+        byId('scrubber').value = '0';
+      } catch (error) {
+        showError(error);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Generate / Reset';
+      }
+    }
+
+    async function start() {
+      try {
+        await initializePlot();
+        await generateSimulation();
+      } catch (error) {
+        showError(error);
+      }
+    }
+
+    byId('runButton').addEventListener('click', generateSimulation);
+    byId('playButton').addEventListener('click', togglePlayback);
+    byId('pauseButton').addEventListener('click', pauseSimulation);
+    byId('scrubber').addEventListener('input', event => {
+      if (!trajectoryT || !trajectoryA) return;
+      pauseSimulation();
+      const endTime = Math.max(trajectoryT.t.at(-1), trajectoryA.t.at(-1));
+      updateFrame(Number(event.target.value) / 1000 * endTime);
+    });
+
+    start();
+  </script>
+</body>
+</html>
